@@ -1,0 +1,56 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Sign In";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MealPilot — Sign In</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+</head>
+<body class="login-body">
+
+<div class="login-page">
+    <div class="login-container">
+        <div class="login-brand">
+            <div class="login-logo">🍽</div>
+            <h1 class="login-title">MealPilot</h1>
+            <p class="login-subtitle">Meal Expense Submission & Approval</p>
+        </div>
+
+        <div class="login-card">
+            <p class="login-hint">Sign in with your employee code and password.</p>
+
+            <form asp-action="Login" asp-controller="Account" method="post" class="login-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+
+                <div asp-validation-summary="ModelOnly" class="login-validation-summary"></div>
+
+                <div class="login-field">
+                    <label asp-for="EmployeeCode" class="login-label"></label>
+                    <input asp-for="EmployeeCode" class="login-input" autocomplete="username" autocapitalize="characters" placeholder="e.g. EMP001" />
+                    <span asp-validation-for="EmployeeCode" class="login-field-error"></span>
+                </div>
+
+                <div class="login-field">
+                    <label asp-for="Password" class="login-label"></label>
+                    <input asp-for="Password" class="login-input" autocomplete="current-password" placeholder="Password" />
+                    <span asp-validation-for="Password" class="login-field-error"></span>
+                </div>
+
+                <button type="submit" class="login-submit-btn">Sign in</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

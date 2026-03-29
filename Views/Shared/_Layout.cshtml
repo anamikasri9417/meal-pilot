@@ -1,0 +1,119 @@
+@using System.Security.Claims
+@using MealPilot.Web.Authorization
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MealPilot — @ViewData["Title"]</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <div class="sidebar-logo-icon">🍽</div>
+                <span class="sidebar-logo-text">Meal<span>Pilot</span></span>
+            </div>
+            <button class="sidebar-close" onclick="toggleSidebar()">✕</button>
+        </div>
+
+        <nav class="sidebar-nav">
+            @if (User.IsInRole(Roles.Employee))
+            {
+                <a asp-controller="Bill" asp-action="Submit"
+                   class="sidebar-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Submit" ? "active" : "")">
+                    <span class="sidebar-link-icon">📝</span> Submit Bill
+                </a>
+                <a asp-controller="Bill" asp-action="MyBills"
+                   class="sidebar-link @(ViewContext.RouteData.Values["action"]?.ToString() == "MyBills" ? "active" : "")">
+                    <span class="sidebar-link-icon">📋</span> My Bills
+                </a>
+            }
+
+            @if (User.IsInRole(Roles.Manager))
+            {
+                <a asp-controller="Approval" asp-action="Index"
+                   class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Approval" ? "active" : "")">
+                    <span class="sidebar-link-icon">🛡</span> Approvals
+                </a>
+            }
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="sidebar-user-avatar">
+                    @(User.FindFirstValue(ClaimTypes.Name)?[0].ToString().ToUpper() ?? "?")
+                </div>
+                <div class="sidebar-user-text">
+                    <p class="sidebar-user-name">@User.FindFirstValue(ClaimTypes.Name)</p>
+                    <p class="sidebar-user-code">@User.FindFirstValue("EmployeeCode")</p>
+                </div>
+            </div>
+            <form asp-controller="Account" asp-action="Logout" method="post" style="margin-top:10px">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="sidebar-logout-btn">Sign out</button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="main-wrapper">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="topbar-menu-btn" onclick="toggleSidebar()">☰</button>
+                <span class="breadcrumb">@ViewData["Title"]</span>
+            </div>
+            <span class="topbar-date">@DateTime.Today.ToString("dd MMM yyyy")</span>
+        </header>
+
+        @if (TempData["SuccessMessage"] is string successMsg)
+        {
+            <div class="toast toast-success" id="flash-toast">
+                <span>✅</span> @successMsg
+                <button class="toast-close" onclick="this.closest('.toast').remove()">✕</button>
+            </div>
+        }
+        @if (TempData["ErrorMessage"] is string errorMsg)
+        {
+            <div class="toast toast-error" id="flash-toast">
+                <span>❌</span> @errorMsg
+                <button class="toast-close" onclick="this.closest('.toast').remove()">✕</button>
+            </div>
+        }
+
+        <main class="page-content">
+            @RenderBody()
+        </main>
+    </div>
+</div>
+
+<div id="sidebar-overlay"
+     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99"
+     onclick="toggleSidebar()"></div>
+
+<dialog id="text-detail-dialog" class="text-detail-dialog">
+    <div class="text-detail-dialog-panel">
+        <h3 id="text-detail-dialog-title" class="text-detail-dialog-title"></h3>
+        <div id="text-detail-dialog-read" class="text-detail-dialog-body" hidden></div>
+        <textarea id="text-detail-dialog-editor"
+                  class="text-detail-dialog-editor"
+                  maxlength="500"
+                  rows="10"
+                  hidden
+                  aria-label="Edit text"></textarea>
+        <div class="text-detail-dialog-actions">
+            <button type="button" id="text-detail-dialog-cancel" class="btn btn-secondary">Close</button>
+            <button type="button" id="text-detail-dialog-apply" class="btn btn-primary" hidden>Apply</button>
+        </div>
+    </div>
+</dialog>
+
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

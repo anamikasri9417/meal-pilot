@@ -1,0 +1,61 @@
+{
+  "Files": [
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/css/login.css",
+      "PackagePath": "staticwebassets/css/login.css"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/css/site.css",
+      "PackagePath": "staticwebassets/css/site.css"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/js/site.js",
+      "PackagePath": "staticwebassets/js/site.js"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/uploads/080f83ed-6ccf-4b81-a32b-5577d396abec.jpeg",
+      "PackagePath": "staticwebassets/uploads/080f83ed-6ccf-4b81-a32b-5577d396abec.jpeg"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/uploads/0d06e38f-2580-41e5-aa30-55f3ce737a2a.jpeg",
+      "PackagePath": "staticwebassets/uploads/0d06e38f-2580-41e5-aa30-55f3ce737a2a.jpeg"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/uploads/150f0d02-fb37-49c2-8b79-5da1294a8a0f.jpeg",
+      "PackagePath": "staticwebassets/uploads/150f0d02-fb37-49c2-8b79-5da1294a8a0f.jpeg"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/uploads/20334bde-4e0b-4ae4-9888-a88fc20004c0.jpeg",
+      "PackagePath": "staticwebassets/uploads/20334bde-4e0b-4ae4-9888-a88fc20004c0.jpeg"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/uploads/41b8dc36-600e-4c7e-9ab2-7197c23490fd.jpeg",
+      "PackagePath": "staticwebassets/uploads/41b8dc36-600e-4c7e-9ab2-7197c23490fd.jpeg"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/uploads/dadf6d37-3462-40d3-93d5-a238260e6779.jpeg",
+      "PackagePath": "staticwebassets/uploads/dadf6d37-3462-40d3-93d5-a238260e6779.jpeg"
+    },
+    {
+      "Id": "/Users/anamikasrivastava/projects/MealPilot/wwwroot/uploads/sample-receipt-seed.png",
+      "PackagePath": "staticwebassets/uploads/sample-receipt-seed.png"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.MealPilot.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.build.MealPilot.props",
+      "PackagePath": "build\\MealPilot.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.buildMultiTargeting.MealPilot.props",
+      "PackagePath": "buildMultiTargeting\\MealPilot.props"
+    },
+    {
+      "Id": "obj/Debug/net8.0/staticwebassets/msbuild.buildTransitive.MealPilot.props",
+      "PackagePath": "buildTransitive\\MealPilot.props"
+    }
+  ],
+  "ElementsToRemove": []
+}

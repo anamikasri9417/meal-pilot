@@ -1,0 +1,10 @@
+@model ExpandableTextViewModel
+@if (string.IsNullOrWhiteSpace(Model.Text) && !Model.RenderEmptyPlaceholder)
+{
+    return;
+}
+<div class="expandable-note" data-expandable data-dialog-title="@Model.DialogTitle">
+    <span class="expandable-note-preview"></span>
+    <button type="button" class="expandable-note-open" hidden>View full…</button>
+    <div class="expandable-full" aria-hidden="true">@(Model.Text ?? "")</div>
+</div>

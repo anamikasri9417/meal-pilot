@@ -1,0 +1,13 @@
+@model BillStatus
+
+@{
+    var (label, cssClass, icon) = Model switch
+    {
+        BillStatus.Approved        => ("Approved",         "badge-success", "✅"),
+        BillStatus.PendingApproval => ("Pending Approval", "badge-warning", "⏳"),
+        BillStatus.Rejected        => ("Rejected",         "badge-danger",  "✕"),
+        _                          => ("Unknown",          "badge-default", "?")
+    };
+}
+
+<span class="badge @cssClass">@icon @label</span>

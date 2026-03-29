@@ -1,0 +1,156 @@
+@model ApprovalViewModel
+@{
+    ViewData["Title"] = "Approvals";
+}
+
+<div class="page-header-row">
+    <div>
+        <h2 class="page-title">Approval Queue</h2>
+        <p class="page-subtitle">
+            <strong>@Model.TotalCount</strong>
+            bill@(Model.TotalCount != 1 ? "s" : "") awaiting review
+        </p>
+    </div>
+    <a asp-controller="Approval" asp-action="Index" class="btn btn-secondary">🔄 Refresh</a>
+</div>
+
+@if (!Model.PendingBills.Any())
+{
+    <div class="card empty-state">
+        <div class="empty-icon">✅</div>
+        <p class="empty-title">All caught up!</p>
+        <p class="empty-subtitle">No bills pending approval</p>
+        <p class="empty-subtitle" style="margin-top:8px;font-size:12px;color:var(--gray-400)">
+            Bills pending for more than 30 days are auto-rejected by the system.
+        </p>
+    </div>
+}
+else
+{
+    <div class="bill-list">
+        @foreach (var bill in Model.PendingBills)
+        {
+            <div class="card approval-card">
+                <div class="approval-card-header">
+                    <div class="employee-pill">
+                        <div class="employee-avatar">@bill.EmployeeName[0]</div>
+                        <div>
+                            <p class="employee-name">@bill.EmployeeName</p>
+                            <span class="employee-code">@bill.EmployeeCode</span>
+                        </div>
+                    </div>
+                    <div class="approval-amount-block">
+                        @await Html.PartialAsync("_StatusBadge", bill.Status)
+                        <p class="approval-amount">₹@bill.Amount.ToString("N2")</p>
+                    </div>
+                </div>
+
+                <div class="approval-card-details">
+                    <span class="detail-chip">🏪 @bill.VendorName</span>
+                    <span class="detail-chip">🍽 Expense date: @bill.DateOfExpense.ToString("dd MMM yyyy")</span>
+                    <span class="detail-chip">📤 Submitted on: @bill.CreatedAt.ToString("dd MMM yyyy, HH:mm")</span>
+                    @if (!string.IsNullOrEmpty(bill.ReceiptUrl))
+                    {
+                        <a href="@bill.ReceiptUrl" target="_blank" rel="noopener" class="detail-chip detail-chip-link">
+                            📎 View Receipt
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="detail-chip" style="color:var(--red-600);background:var(--red-50)">
+                            ⚠ No receipt attached
+                        </span>
+                    }
+                </div>
+                @if (!string.IsNullOrEmpty(bill.Description))
+                {
+                    <div class="approval-note-row">
+                        <span class="approval-note-label">📝 Employee description</span>
+                        @await Html.PartialAsync("_ExpandableText", new ExpandableTextViewModel
+                        {
+                            Text = bill.Description,
+                            DialogTitle = "Employee description"
+                        })
+                    </div>
+                }
+
+                <div class="approval-card-actions">
+                    <div class="comment-input-wrapper">
+                        <label class="form-label" style="font-size:12px;margin-bottom:6px">Your comment (approve / reject)</label>
+                        <input type="text"
+                               class="form-input approval-comment-input"
+                               id="comment-@bill.Id"
+                               maxlength="500"
+                               placeholder="Short comment here, or use larger editor…"
+                               oninput="updateCounter(this, 'counter-@bill.Id')" />
+                        <div class="approval-comment-tools">
+                            <span class="char-counter" id="counter-@bill.Id">0 / 500</span>
+                            <button type="button" class="link-like-btn" onclick="openApprovalCommentEditor('@bill.Id')">Larger editor…</button>
+                        </div>
+                    </div>
+
+                    <div class="approval-btns">
+                        <form asp-action="Approve" asp-controller="Approval" method="post" style="display:inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="BillId"   value="@bill.Id" />
+                            <input type="hidden" name="Comments" id="approve-comment-@bill.Id" />
+                            <button type="submit" class="btn btn-success"
+                                    onclick="document.getElementById('approve-comment-@bill.Id').value = document.getElementById('comment-@bill.Id').value">
+                                ✅ Approve
+                            </button>
+                        </form>
+
+                        <form asp-action="Reject" asp-controller="Approval" method="post" style="display:inline"
+                              onsubmit="return validateReject('@bill.Id')">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="BillId"   value="@bill.Id" />
+                            <input type="hidden" name="Comments" id="reject-comment-@bill.Id" />
+                            <button type="submit" class="btn btn-danger">
+                                ✕ Reject
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @await Html.PartialAsync("_Pagination", (Model.Page, Model.TotalPages, "?_=1"))
+}
+
+@section Scripts {
+    <script>
+        function updateCounter(input, counterId) {
+            var el = document.getElementById(counterId);
+            if (el) el.textContent = input.value.length + ' / ' + input.maxLength;
+        }
+
+        function openApprovalCommentEditor(billId) {
+            var input = document.getElementById('comment-' + billId);
+            if (!input || typeof MealPilotExpandable === 'undefined') return;
+            MealPilotExpandable.openEditorDialog(
+                'Approval / rejection comment',
+                input.value,
+                500,
+                function (newVal) {
+                    input.value = newVal;
+                    updateCounter(input, 'counter-' + billId);
+                });
+        }
+
+        function validateReject(billId) {
+            var comment = document.getElementById('comment-' + billId).value.trim();
+            if (!comment) {
+                alert('Please add a comment before rejecting.');
+                document.getElementById('comment-' + billId).focus();
+                return false;
+            }
+            if (comment.length > 500) {
+                alert('Comment must not exceed 500 characters.');
+                return false;
+            }
+            document.getElementById('reject-comment-' + billId).value = comment;
+            return true;
+        }
+    </script>
+}

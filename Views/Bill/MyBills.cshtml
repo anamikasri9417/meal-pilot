@@ -1,0 +1,206 @@
+@model BillListViewModel
+@{
+    ViewData["Title"] = "My Bills";
+    var filterBase = "?status=" + (Model.StatusFilter?.ToString() ?? "");
+}
+
+<div class="page-header-row">
+    <div>
+        <h2 class="page-title">My Bills</h2>
+        <p class="page-subtitle">
+            @Model.TotalCount bill@(Model.TotalCount != 1 ? "s" : "") for
+            <strong>@Model.EmployeeName</strong>
+            <span class="poll-indicator" id="poll-indicator" style="margin-left:10px">
+                <span class="poll-dot"></span> Live
+            </span>
+        </p>
+    </div>
+    <a asp-controller="Bill" asp-action="Submit" class="btn btn-primary">+ Submit New Bill</a>
+</div>
+
+<!-- Status filter -->
+<form method="get" class="filter-card">
+    <div class="filter-row">
+        <div class="form-group">
+            <label class="form-label">Filter by Status</label>
+            <select name="status" onchange="this.form.submit()" class="form-input form-select-sm">
+                <option value="">All Statuses</option>
+                @foreach (var s in new[] { ("Approved", "Approved"), ("PendingApproval", "Pending Approval"), ("Rejected", "Rejected") })
+                {
+                    if (Model.StatusFilter?.ToString() == s.Item1)
+                    {
+                        <option value="@s.Item1" selected>@s.Item2</option>
+                    }
+                    else
+                    {
+                        <option value="@s.Item1">@s.Item2</option>
+                    }
+                }
+            </select>
+        </div>
+    </div>
+</form>
+
+@if (!Model.Bills.Any())
+{
+    <div class="card empty-state">
+        <div class="empty-icon">📄</div>
+        <p class="empty-title">No bills found</p>
+        <p class="empty-subtitle">Adjust the filter or submit your first bill</p>
+        <a asp-controller="Bill" asp-action="Submit" class="btn btn-primary">Submit a Bill</a>
+    </div>
+}
+else
+{
+    <div class="bill-list" id="bill-list">
+        @foreach (var bill in Model.Bills)
+        {
+            <div class="card bill-card" data-bill-id="@bill.Id">
+                <div class="bill-card-main">
+                    <div class="bill-card-left">
+                        <div class="bill-card-top">
+                            <h3 class="bill-vendor">@bill.VendorName</h3>
+                            <span class="badge @StatusCss(bill.Status)" data-status-badge>
+                                @StatusIcon(bill.Status) @StatusLabel(bill.Status)
+                            </span>
+                        </div>
+                        <div class="bill-meta">
+                            <span class="bill-meta-item">🍽 Expense date: <strong>@bill.DateOfExpense.ToString("dd MMM yyyy")</strong></span>
+                            <span class="bill-meta-item">📤 Submitted on: <strong>@bill.CreatedAt.ToString("dd MMM yyyy, HH:mm")</strong></span>
+                            @if (!string.IsNullOrEmpty(bill.Description))
+                            {
+                                <div class="bill-meta-item bill-meta-expandable">
+                                    <span class="bill-meta-label" aria-hidden="true">📝</span>
+                                    @await Html.PartialAsync("_ExpandableText", new ExpandableTextViewModel
+                                    {
+                                        Text = bill.Description,
+                                        DialogTitle = "Employee description"
+                                    })
+                                </div>
+                            }
+                            @if (!string.IsNullOrEmpty(bill.ReceiptUrl))
+                            {
+                                <a href="@bill.ReceiptUrl" target="_blank" rel="noopener" class="bill-meta-item link receipt-link">
+                                    📎 View Receipt
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="bill-meta-item" style="color:var(--red-400)">⚠ No receipt</span>
+                            }
+                        </div>
+                        <div class="manager-comment" data-manager-comment
+                             style="@(string.IsNullOrEmpty(bill.ManagerComments) ? "display:none" : "")">
+                            <strong data-action-label>@ActionLabel(bill.ActionType, bill.ActionByName):</strong>
+                            @await Html.PartialAsync("_ExpandableText", new ExpandableTextViewModel
+                            {
+                                Text = bill.ManagerComments,
+                                DialogTitle = "Approval / rejection note",
+                                RenderEmptyPlaceholder = true
+                            })
+                        </div>
+                    </div>
+                    <div class="bill-card-right">
+                        <p class="bill-amount">₹@bill.Amount.ToString("N2")</p>
+                        <p class="bill-submitted-date">@bill.CreatedAt.ToString("dd MMM, HH:mm")</p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @await Html.PartialAsync("_Pagination", (Model.Page, Model.TotalPages, filterBase))
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            'use strict';
+            var POLL_INTERVAL = 10000; // 10 seconds
+            var currentPage   = @Model.Page;
+            var statusFilter  = '@(Model.StatusFilter?.ToString() ?? "")';
+
+            var statusMap = {
+                'Approved':        { css: 'badge-success', icon: '✅', label: 'Approved' },
+                'PendingApproval': { css: 'badge-warning', icon: '⏳', label: 'Pending Approval' },
+                'Rejected':        { css: 'badge-danger',  icon: '✕',  label: 'Rejected' }
+            };
+
+            function poll() {
+                var url = '/Bill/MyBillsJson?status=' + encodeURIComponent(statusFilter)
+                        + '&page=' + currentPage;
+
+                fetch(url)
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        data.items.forEach(function (item) {
+                            var card = document.querySelector('[data-bill-id="' + item.id + '"]');
+                            if (!card) return;
+
+                            var badge = card.querySelector('[data-status-badge]');
+                            if (badge) {
+                                var info = statusMap[item.status];
+                                if (info) {
+                                    badge.className = 'badge ' + info.css;
+                                    badge.textContent = info.icon + ' ' + info.label;
+                                }
+                            }
+
+                            var commentBlock = card.querySelector('[data-manager-comment]');
+                            var fullComment  = commentBlock && commentBlock.querySelector('.expandable-full');
+                            var expRoot      = commentBlock && commentBlock.querySelector('[data-expandable]');
+                            var actionLabel  = card.querySelector('[data-action-label]');
+                            if (commentBlock && fullComment && expRoot) {
+                                if (item.managerComments) {
+                                    fullComment.textContent = item.managerComments;
+                                    if (actionLabel) {
+                                        var label = item.actionByName || (item.actionType === 'System' ? 'System' : 'Manager');
+                                        actionLabel.textContent = label + ':';
+                                    }
+                                    commentBlock.style.display = '';
+                                    window.MealPilotExpandable.syncPreview(expRoot);
+                                } else {
+                                    commentBlock.style.display = 'none';
+                                }
+                            }
+                        });
+                    })
+                    .catch(function () {});
+            }
+
+            if (document.getElementById('bill-list')) {
+                setInterval(poll, POLL_INTERVAL);
+            }
+        })();
+    </script>
+}
+
+@functions {
+    static string ActionLabel(ActionType? t, string? userName) => t switch
+    {
+        ActionType.System  => "System",
+        ActionType.Manager => !string.IsNullOrEmpty(userName) ? userName : "Manager",
+        _                  => "Note"
+    };
+    static string StatusCss(BillStatus s) => s switch
+    {
+        BillStatus.Approved        => "badge-success",
+        BillStatus.PendingApproval => "badge-warning",
+        BillStatus.Rejected        => "badge-danger",
+        _                          => "badge-default"
+    };
+    static string StatusIcon(BillStatus s) => s switch
+    {
+        BillStatus.Approved        => "✅",
+        BillStatus.PendingApproval => "⏳",
+        BillStatus.Rejected        => "✕",
+        _                          => "?"
+    };
+    static string StatusLabel(BillStatus s) => s switch
+    {
+        BillStatus.Approved        => "Approved",
+        BillStatus.PendingApproval => "Pending Approval",
+        BillStatus.Rejected        => "Rejected",
+        _                          => "Unknown"
+    };
+}

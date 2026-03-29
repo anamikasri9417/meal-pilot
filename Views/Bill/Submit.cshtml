@@ -1,0 +1,313 @@
+@using System.Security.Claims
+@using MealPilot.Domain.Entities
+@model BillSubmitViewModel
+@{
+    ViewData["Title"] = "Submit Bill";
+    var employeeName = User.FindFirstValue(ClaimTypes.Name);
+}
+
+<div class="page-narrow">
+    <div class="page-header">
+        <h2 class="page-title">Submit a Meal Bill</h2>
+        <p class="page-subtitle">Bills exceeding the daily limit will be routed for manager approval.</p>
+    </div>
+
+    <!-- Daily Spend Tracker -->
+    <div class="card spend-tracker" id="spend-tracker" style="display:none">
+        <div class="spend-tracker-header">
+            <span class="spend-tracker-label">Today's spending (@employeeName)</span>
+            <span class="spend-tracker-values">
+                ₹<span id="spend-used">0</span> / ₹<span id="spend-limit">0</span>
+            </span>
+        </div>
+        <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="spend-bar"></div>
+        </div>
+        <p class="spend-tracker-hint">₹<span id="spend-remaining">0</span> remaining before manager approval is required</p>
+    </div>
+
+    <form asp-action="Submit" asp-controller="Bill" method="post"
+          enctype="multipart/form-data" class="card form-card" id="bill-form">
+
+        <div asp-validation-summary="All" class="validation-summary"></div>
+
+        <div class="form-group">
+            <label class="form-label">👤 Submitting as</label>
+            <div class="form-input readonly-field">@employeeName</div>
+        </div>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label asp-for="DateOfExpense" class="form-label">📅 Date of expense (meal)</label>
+                <input asp-for="DateOfExpense" type="date" class="form-input" id="date-input"
+                       required
+                       min="@DateTime.Today.AddDays(-Bill.MaxBackDateDays).ToString("yyyy-MM-dd")"
+                       max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                <span class="form-hint">Only the last @Bill.MaxBackDateDays days are selectable (about one month).</span>
+                <span asp-validation-for="DateOfExpense" class="form-error"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Amount" class="form-label">💰 Bill Amount (₹)</label>
+                <div class="input-with-prefix">
+                    <span class="input-prefix">₹</span>
+                    <input asp-for="Amount" type="number" step="0.01" min="0.01"
+                           placeholder="0.00" class="form-input input-prefixed" />
+                </div>
+                <span asp-validation-for="Amount" class="form-error"></span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="VendorName" class="form-label">🏪 Vendor / Restaurant</label>
+            <input asp-for="VendorName" placeholder="e.g. Domino's, Cafeteria" class="form-input" maxlength="300" />
+            <span asp-validation-for="VendorName" class="form-error"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Description" class="form-label">
+                📝 Description / Notes <span class="form-label-optional">optional</span>
+            </label>
+            <textarea asp-for="Description" rows="3" class="form-input form-textarea"
+                      placeholder="Team lunch, client meeting..." maxlength="500"
+                      id="description-input"></textarea>
+            <div class="desc-tools">
+                <div class="char-counter" id="desc-counter">0 / 500</div>
+                <button type="button" class="link-like-btn" id="desc-preview-btn">Preview full text…</button>
+            </div>
+            <span asp-validation-for="Description" class="form-error"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Receipt" class="form-label">
+                📎 Receipt / Proof of Expense
+                <span class="form-label-required">required</span>
+                <span class="form-label-hint">JPG · PNG · WEBP · GIF · PDF · max 5 MB</span>
+            </label>
+            <input type="hidden" asp-for="RetainedReceiptToken" />
+            <input type="hidden" asp-for="RetainedReceiptFileName" />
+            <p class="retained-receipt-banner" id="retained-receipt-banner" style="@(string.IsNullOrEmpty(Model.RetainedReceiptFileName) ? "display:none" : null)">
+                Receipt saved on server: <strong id="retained-receipt-filename">@Model.RetainedReceiptFileName</strong>. Complete the form and submit, or choose another file to replace it. Abandoned uploads are removed after about an hour.
+            </p>
+            <div class="file-drop-zone" id="file-drop-zone">
+                <input asp-for="Receipt" type="file"
+                       accept=".jpg,.jpeg,.png,.webp,.gif,.pdf"
+                       class="file-input-hidden" id="receipt-input" />
+                <label for="receipt-input" class="file-drop-label">
+                    <span class="file-drop-icon" id="file-icon">📎</span>
+                    <span id="file-drop-text">Click to browse or drag &amp; drop your receipt</span>
+                    <span class="file-drop-subtext">Bill image or PDF — mandatory proof</span>
+                </label>
+            </div>
+            <span asp-validation-for="Receipt" class="form-error"></span>
+            <span id="file-error" class="form-error" style="display:none"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full" id="submit-btn">
+            🚀 Submit Bill
+        </button>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            'use strict';
+
+            var ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.pdf'];
+            var MAX_FILE_SIZE      = 5 * 1024 * 1024; // 5 MB
+
+            var fileInput = document.getElementById('receipt-input');
+            var dropText  = document.getElementById('file-drop-text');
+            var fileIcon  = document.getElementById('file-icon');
+            var dropZone  = document.getElementById('file-drop-zone');
+            var fileError = document.getElementById('file-error');
+            var retainedToken = document.getElementById('RetainedReceiptToken');
+            var retainedName  = document.getElementById('RetainedReceiptFileName');
+
+            function hasRetainedReceipt() {
+                return retainedToken && retainedToken.value && retainedName && retainedName.value;
+            }
+
+            function clearRetainedReceipt() {
+                if (retainedToken) retainedToken.value = '';
+                if (retainedName) retainedName.value = '';
+                var banner = document.getElementById('retained-receipt-banner');
+                var fname = document.getElementById('retained-receipt-filename');
+                if (banner) banner.style.display = 'none';
+                if (fname) fname.textContent = '';
+            }
+
+            function applyRetainedUi() {
+                if (!hasRetainedReceipt()) return;
+                var banner = document.getElementById('retained-receipt-banner');
+                var fname = document.getElementById('retained-receipt-filename');
+                if (fname) fname.textContent = retainedName.value;
+                if (banner) banner.style.display = 'block';
+                dropText.textContent = retainedName.value + ' (saved — complete form and submit)';
+                fileIcon.textContent = '✅';
+                dropZone.classList.add('file-selected');
+            }
+            applyRetainedUi();
+
+            function getAntiforgeryToken() {
+                var el = document.querySelector('#bill-form input[name="__RequestVerificationToken"]');
+                return el ? el.value : '';
+            }
+
+            function clearFileError() {
+                if (fileError) { fileError.textContent = ''; fileError.style.display = 'none'; }
+                dropZone.classList.remove('file-invalid');
+            }
+
+            function showFileError(msg) {
+                if (fileError) { fileError.textContent = msg; fileError.style.display = 'block'; }
+                dropZone.classList.add('file-invalid');
+                dropZone.classList.remove('file-selected');
+                fileIcon.textContent = '⚠️';
+                dropText.textContent = 'Invalid file — choose another';
+            }
+
+            function validateChosenFile(file) {
+                if (!file) return 'A receipt image or PDF is required.';
+                var ext = '.' + file.name.split('.').pop().toLowerCase();
+                if (ALLOWED_EXTENSIONS.indexOf(ext) === -1)
+                    return 'Only JPG, PNG, WEBP, GIF, or PDF files are accepted.';
+                if (file.size > MAX_FILE_SIZE)
+                    return 'Receipt file must not exceed 5 MB (yours is ' + (file.size / (1024 * 1024)).toFixed(1) + ' MB).';
+                return null;
+            }
+
+            function applyFileSelection(file) {
+                clearFileError();
+                if (!file) return;
+                var err = validateChosenFile(file);
+                if (err) {
+                    showFileError(err);
+                    fileInput.value = '';
+                    return;
+                }
+
+                dropText.textContent = 'Saving receipt to server…';
+                fileIcon.textContent = '⏳';
+                dropZone.classList.add('file-selected');
+
+                var formData = new FormData();
+                formData.append('Receipt', file, file.name);
+                if (hasRetainedReceipt())
+                    formData.append('replaceToken', retainedToken.value);
+                formData.append('__RequestVerificationToken', getAntiforgeryToken());
+
+                fetch('/Bill/StageReceipt', { method: 'POST', body: formData, credentials: 'same-origin' })
+                    .then(function (r) {
+                        return r.json().then(function (j) { return { ok: r.ok, body: j }; });
+                    })
+                    .then(function (res) {
+                        if (!res.ok) {
+                            var msg = (res.body && (res.body.error || res.body.Error)) || 'Could not save receipt. Try again.';
+                            showFileError(msg);
+                            fileInput.value = '';
+                            dropZone.classList.remove('file-selected');
+                            return;
+                        }
+                        var tok = res.body.token || res.body.Token;
+                        var fn = res.body.fileName || res.body.FileName;
+                        retainedToken.value = tok;
+                        retainedName.value = fn;
+                        fileInput.value = '';
+                        var banner = document.getElementById('retained-receipt-banner');
+                        var fnameEl = document.getElementById('retained-receipt-filename');
+                        if (fnameEl) fnameEl.textContent = fn;
+                        if (banner) banner.style.display = 'block';
+                        dropText.textContent = fn + ' (saved — complete form and submit)';
+                        fileIcon.textContent = '✅';
+                        dropZone.classList.remove('file-invalid');
+                        dropZone.classList.add('file-selected');
+                    })
+                    .catch(function () {
+                        showFileError('Network error — could not save receipt.');
+                        fileInput.value = '';
+                        dropZone.classList.remove('file-selected');
+                    });
+            }
+
+            fileInput.addEventListener('change', function () { applyFileSelection(fileInput.files[0]); });
+            dropZone.addEventListener('dragover',  function (e) { e.preventDefault(); dropZone.classList.add('dragging'); });
+            dropZone.addEventListener('dragleave', function ()  { dropZone.classList.remove('dragging'); });
+            dropZone.addEventListener('drop', function (e) {
+                e.preventDefault();
+                dropZone.classList.remove('dragging');
+                var droppedFile = e.dataTransfer.files[0];
+                var dt = new DataTransfer();
+                dt.items.add(droppedFile);
+                fileInput.files = dt.files;
+                applyFileSelection(droppedFile);
+            });
+
+            // Character counter for description
+            var descInput   = document.getElementById('description-input');
+            var descCounter = document.getElementById('desc-counter');
+            function updateDescCounter() {
+                if (descInput && descCounter)
+                    descCounter.textContent = descInput.value.length + ' / ' + descInput.maxLength;
+            }
+            if (descInput) {
+                descInput.addEventListener('input', updateDescCounter);
+                updateDescCounter();
+            }
+            var descPreviewBtn = document.getElementById('desc-preview-btn');
+            if (descPreviewBtn && typeof MealPilotExpandable !== 'undefined') {
+                descPreviewBtn.addEventListener('click', function () {
+                    var v = (descInput && descInput.value) ? descInput.value.trim() : '';
+                    MealPilotExpandable.openDialog('Employee description', v || '(empty)');
+                });
+            }
+
+            // Daily stats tracker
+            function loadStats() {
+                var date = document.getElementById('date-input').value;
+                if (!date) return;
+                fetch('/Bill/Stats?date=' + encodeURIComponent(date))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        document.getElementById('spend-tracker').style.display = 'block';
+                        document.getElementById('spend-used').textContent      = Math.round(data.totalSpent).toLocaleString('en-IN');
+                        document.getElementById('spend-limit').textContent     = Math.round(data.dailyLimit).toLocaleString('en-IN');
+                        document.getElementById('spend-remaining').textContent = Math.round(data.remaining).toLocaleString('en-IN');
+                        var pct = data.dailyLimit > 0 ? Math.min(100, (data.totalSpent / data.dailyLimit) * 100) : 0;
+                        var bar = document.getElementById('spend-bar');
+                        bar.style.width = pct + '%';
+                        bar.className = 'progress-bar-fill ' + (pct >= 100 ? 'fill-red' : pct >= 80 ? 'fill-amber' : 'fill-green');
+                    })
+                    .catch(function () {});
+            }
+            document.getElementById('date-input').addEventListener('change', loadStats);
+            loadStats();
+
+            // Block form submission if file is invalid or missing (browser cannot re-attach file after errors; server may keep a staged copy — see hidden retained fields).
+            document.getElementById('bill-form').addEventListener('submit', function (e) {
+                clearFileError();
+                var file = fileInput.files[0];
+                var hasNew = file && file.size > 0;
+                if (hasNew) {
+                    var fileErr = validateChosenFile(file);
+                    if (fileErr) {
+                        e.preventDefault();
+                        showFileError(fileErr);
+                        return;
+                    }
+                } else if (!hasRetainedReceipt()) {
+                    e.preventDefault();
+                    showFileError('A receipt image or PDF is required.');
+                    return;
+                }
+
+                // Prevent double-submit
+                var btn = document.getElementById('submit-btn');
+                btn.textContent = '⏳ Submitting…';
+                btn.disabled = true;
+            });
+        })();
+    </script>
+}
